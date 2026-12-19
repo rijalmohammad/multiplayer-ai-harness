@@ -21,8 +21,8 @@ Requires Node 20+, pnpm, and Postgres.
 ```bash
 pnpm install
 docker compose up -d                      # Postgres on :5432 (or use your own)
-cp apps/server/.env.example apps/server/.env
-cp apps/web/.env.example apps/web/.env
+cp apps/server/env.example apps/server/.env
+cp apps/web/env.example apps/web/.env
 pnpm db:migrate                           # create tables
 pnpm dev                                  # web on :5173, server on :3001
 ```
