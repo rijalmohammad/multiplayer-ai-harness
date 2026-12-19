@@ -23,6 +23,37 @@ export function mentionsAi(content: string): boolean {
   return new RegExp(`(^|[^\\w])@${AI_NAME}(?![\\w])`, "i").test(content);
 }
 
+// ---------- Artifacts (files made by the AI) ----------
+
+export type ArtifactType = "MARKDOWN" | "HTML";
+
+export const MAX_FILE_CHARS = 100_000;
+export const MAX_FILES_PER_ROOM = 50;
+
+export interface ArtifactVersionDTO {
+  version: number;
+  /** Who asked for this version. */
+  requestedById: string;
+  createdAt: string;
+}
+
+export interface ArtifactDTO {
+  id: string;
+  name: string;
+  type: ArtifactType;
+  currentVersion: number;
+  createdAt: string;
+  updatedAt: string;
+  /** Ascending by version. First entry = who asked for the file to be created. */
+  versions: ArtifactVersionDTO[];
+}
+
+export interface ArtifactContentResponse {
+  artifact: ArtifactDTO;
+  version: number;
+  content: string;
+}
+
 // ---------- Client -> Server ----------
 
 export const clientEventSchema = z.discriminatedUnion("type", [
@@ -81,6 +112,7 @@ export type ServerEvent =
       participants: ParticipantDTO[];
       /** History (fresh join) or missed messages (re-join), ascending by seq. */
       messages: MessageDTO[];
+      artifacts: ArtifactDTO[];
     }
   | { type: "message"; message: MessageDTO }
   | { type: "participants"; participants: ParticipantDTO[] }
@@ -88,7 +120,11 @@ export type ServerEvent =
   | { type: "ai_start"; runId: string; participantId: string; requestedBy: string }
   | { type: "ai_delta"; runId: string; delta: string }
   /** Reply finished and saved. Carries the final message so clients swap atomically. */
+  /** What the AI is doing right now (e.g. "Writing plan.md…"). */
+  | { type: "ai_activity"; runId: string; text: string }
   | { type: "ai_done"; runId: string; message: MessageDTO }
+  /** The AI created or edited a file. Only the server can produce this. */
+  | { type: "artifact_updated"; action: "created" | "edited"; artifact: ArtifactDTO }
   | { type: "ai_error"; runId: string; message: string }
   | { type: "error"; code: ErrorCode; message: string };
 

@@ -127,7 +127,7 @@ export function MessageList({
               <div className="meta">
                 <strong>{names.get(streaming.participantId) ?? AI_NAME}</strong>
                 <span className="ai-badge">AI</span>
-                <span>{streaming.text ? "typing…" : "thinking…"}</span>
+                <span>{streaming.activity ?? (streaming.text ? "typing…" : "thinking…")}</span>
               </div>
               <div className="bubble">
                 {streaming.text ? <Markdown>{streaming.text}</Markdown> : (

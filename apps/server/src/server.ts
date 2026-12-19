@@ -6,6 +6,7 @@ import { createGatewayProvider, type AiProvider } from "./ai/provider.js";
 import { KeyedQueue } from "./queue.js";
 import { config, isOriginAllowed } from "./config.js";
 import { Hub, send, type Conn } from "./hub.js";
+import { getArtifactContent, listArtifacts } from "./artifacts.js";
 import { appendMessage, createRoom, listParticipants, loadMessages, resolveParticipant, roomExists } from "./rooms.js";
 
 const HEARTBEAT_MS = 30_000;
@@ -57,6 +58,29 @@ export function createAppServer(options: AppOptions = {}) {
         if (!isOriginAllowed(origin)) return json(403, { error: "origin_not_allowed" });
         const body: CreateRoomResponse = { roomId: await createRoom() };
         json(201, body);
+      } else if (req.method === "GET" && /^\/api\/rooms\/[^/]+\/artifacts\/[^/]+(\/download)?$/.test(url.pathname)) {
+        // Read-only. Files can only be written by the AI's tools on the server.
+        const [, , , roomId = "", , artifactId = "", download] = url.pathname.split("/").map(decodeURIComponent);
+        const versionParam = url.searchParams.get("version");
+        const version = versionParam === null ? undefined : Number(versionParam);
+        if (version !== undefined && !Number.isInteger(version)) return json(400, { error: "bad_version" });
+        const file = await getArtifactContent(roomId, artifactId, version);
+        if (!file) return json(404, { error: "not_found" });
+        if (!download) return json(200, file);
+
+        // Always an attachment (never rendered on the API origin), so HTML can't run here.
+        const isHtml = file.artifact.type === "HTML";
+        const base = file.artifact.name.replace(/\.[^.]+$/, "");
+        const ext = file.artifact.name.slice(base.length);
+        const filename = file.version === file.artifact.currentVersion ? file.artifact.name : `${base}-v${file.version}${ext}`;
+        res.writeHead(200, {
+          "Content-Type": `${isHtml ? "text/html" : "text/markdown"}; charset=utf-8`,
+          "Content-Disposition": `attachment; filename="${filename.replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox",
+          "Cache-Control": "no-store",
+        });
+        res.end(file.content);
       } else if (req.method === "GET" && /^\/api\/rooms\/[^/]+$/.test(url.pathname)) {
         const id = decodeURIComponent(url.pathname.split("/")[3] ?? "");
         (await roomExists(id)) ? json(200, { roomId: id }) : json(404, { error: "room_not_found" });
@@ -140,6 +164,7 @@ export function createAppServer(options: AppOptions = {}) {
               you: result.participant,
               participants: await listParticipants(ev.roomId, hub),
               messages: await loadMessages(ev.roomId, ev.lastSeq),
+              artifacts: await listArtifacts(ev.roomId),
             });
             await broadcastParticipants(ev.roomId);
           } finally {

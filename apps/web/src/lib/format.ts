@@ -27,3 +27,12 @@ export function formatDay(iso: string): string {
   if (dayKey(iso) === dayKey(yesterday.toISOString())) return "Yesterday";
   return dayFmt.format(d);
 }
+
+/** "just now", "5m ago", "3h ago", or a short date. */
+export function formatRelative(iso: string, now = Date.now()): string {
+  const mins = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  if (mins < 24 * 60) return `${Math.floor(mins / 60)}h ago`;
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(iso));
+}

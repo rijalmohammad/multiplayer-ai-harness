@@ -1,4 +1,4 @@
-import type { CreateRoomResponse } from "@mah/shared";
+import type { ArtifactContentResponse, CreateRoomResponse } from "@mah/shared";
 import { SERVER_URL } from "./config";
 
 export async function createRoom(): Promise<string> {
@@ -16,4 +16,17 @@ export async function checkRoom(roomId: string): Promise<"yes" | "no" | "error">
   } catch {
     return "error";
   }
+}
+
+const filesBase = (roomId: string, artifactId: string) =>
+  `${SERVER_URL}/api/rooms/${encodeURIComponent(roomId)}/artifacts/${encodeURIComponent(artifactId)}`;
+
+export async function fetchArtifact(roomId: string, artifactId: string, version?: number): Promise<ArtifactContentResponse> {
+  const res = await fetch(`${filesBase(roomId, artifactId)}${version ? `?version=${version}` : ""}`);
+  if (!res.ok) throw new Error(res.status === 404 ? "This file or version no longer exists." : "Could not load the file.");
+  return (await res.json()) as ArtifactContentResponse;
+}
+
+export function downloadUrl(roomId: string, artifactId: string, version?: number): string {
+  return `${filesBase(roomId, artifactId)}/download${version ? `?version=${version}` : ""}`;
 }

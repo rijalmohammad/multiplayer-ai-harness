@@ -4,7 +4,7 @@ Real-time chat rooms where a group talks together and an AI participant (`@Assis
 See [docs/requirements.md](docs/requirements.md), [docs/architecture.md](docs/architecture.md) and
 [docs/implementation-plan.md](docs/implementation-plan.md).
 
-**Status:** Phase 2 (chat rooms with an AI participant). File tasks land in Phase 3.
+**Status:** Phase 3 (the AI can write and edit markdown/HTML files for the room; everyone can preview and download them).
 
 ## Layout
 

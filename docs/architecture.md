@@ -45,7 +45,7 @@ Monorepo (Turborepo): `apps/web`, `apps/server`, `packages/shared` (TypeScript t
 - The AI is given tools: `create_file(name, type, content)` and `edit_file(id, content)`. Type is `markdown` or `html`.
 - Tools run **only on the server**. Clients have no write endpoint, so **only the AI can create or edit** a file.
 - Each change stores an `ArtifactVersion` with `requestedBy` (the participant whose message triggered it) and the version number. The UI shows "created/edited by Alice".
-- **Preview:** markdown is rendered client-side and sanitized. HTML is shown in an `<iframe sandbox>` with no same-origin access. **Download:** `GET /artifacts/:id/download` returns the latest (or a chosen) version.
+- **Preview:** markdown is rendered client-side and sanitized. HTML is shown in an `<iframe sandbox="allow-scripts">` (opaque origin: no access to the app, no forms, popups or navigation) with a CSP that blocks all network requests from the page. **Download:** `GET /api/rooms/:roomId/artifacts/:id/download?version=N` returns the latest (or a chosen) version, always as an attachment.
 - File updates are broadcast (`artifact_updated`) so every client's panel stays current.
 
 ## 6. Data Model (Prisma / PostgreSQL)

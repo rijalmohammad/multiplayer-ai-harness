@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { MembersPanel } from "../components/MembersPanel";
+import { FilePreview } from "../components/FilePreview";
+import { SidePanel, type SideTab } from "../components/SidePanel";
 import { MessageList } from "../components/MessageList";
 import { Composer } from "../components/Composer";
 import { NicknameForm } from "../components/NicknameForm";
@@ -17,7 +18,10 @@ export function RoomPage({ roomId }: { roomId: string }) {
     return id ? { nickname: id.nickname, participantId: id.participantId, token: id.token } : null;
   });
   const [formError, setFormError] = useState<string | null>(null);
-  const [membersOpen, setMembersOpen] = useState(false);
+  const [sideOpen, setSideOpen] = useState(false);
+  const [sideTab, setSideTab] = useState<SideTab>("members");
+  const [openFileId, setOpenFileId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; fileId: string; key: number } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const checkExists = useCallback(() => {
@@ -39,6 +43,39 @@ export function RoomPage({ roomId }: { roomId: string }) {
       setExists("no");
     }
   }, [room.error, roomId]);
+
+  const names = useMemo(() => new Map(room.participants.map((p) => [p.id, p.nickname])), [room.participants]);
+
+  // Tell everyone when the AI creates or edits a file, with a way to open it.
+  const update = room.lastUpdate;
+  useEffect(() => {
+    if (!update) return;
+    const last = update.artifact.versions.at(-1);
+    const who = names.get(last?.requestedById ?? "") ?? "someone";
+    const aiName = room.participants.find((p) => p.kind === "AI")?.nickname ?? "The AI";
+    setToast({
+      text: `${aiName} ${update.action} ${update.artifact.name} for ${who}`,
+      fileId: update.artifact.id,
+      key: update.key,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [update?.key]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 9000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const openFile = (id: string) => {
+    setOpenFileId(id);
+    setSideOpen(false);
+    setToast(null);
+  };
+  const openSide = (tab: SideTab) => {
+    setSideTab(tab);
+    setSideOpen(true);
+  };
+  const openArtifact = room.artifacts.find((a) => a.id === openFileId) ?? null;
 
   const invite = async () => {
     const url = window.location.href;
@@ -111,7 +148,13 @@ export function RoomPage({ roomId }: { roomId: string }) {
             {room.status === "online" ? `${online} online` : room.status === "failed" ? "Disconnected" : "Connecting…"}
           </span>
         </div>
-        <button className="btn btn-ghost" onClick={() => setMembersOpen(true)} aria-label="Show members">
+        <button className="btn btn-ghost icon-btn" onClick={() => openSide("files")} aria-label={`Files (${room.artifacts.length})`}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm-1 7V3.5L18.500 9z" />
+          </svg>
+          <span className="count">{room.artifacts.length}</span>
+        </button>
+        <button className="btn btn-ghost icon-btn" onClick={() => openSide("members")} aria-label="Show members">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path
               fill="currentColor"
@@ -146,13 +189,34 @@ export function RoomPage({ roomId }: { roomId: string }) {
           />
           <Composer disabled={!connected} onSend={room.send} />
         </main>
-        <MembersPanel
+        <SidePanel
           participants={room.participants}
+          artifacts={room.artifacts}
           youId={room.you?.participantId}
-          open={membersOpen}
-          onClose={() => setMembersOpen(false)}
+          tab={sideTab}
+          onTab={setSideTab}
+          open={sideOpen}
+          onClose={() => setSideOpen(false)}
+          openFileId={openFileId}
+          onOpenFile={openFile}
         />
       </div>
+
+      {openArtifact && (
+        <FilePreview roomId={roomId} artifact={openArtifact} names={names} onClose={() => setOpenFileId(null)} />
+      )}
+
+      {toast && (
+        <div className="toast" role="status" key={toast.key}>
+          <span>{toast.text}</span>
+          <button className="btn btn-primary" onClick={() => openFile(toast.fileId)}>
+            View
+          </button>
+          <button className="btn btn-ghost" onClick={() => setToast(null)} aria-label="Dismiss">
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }

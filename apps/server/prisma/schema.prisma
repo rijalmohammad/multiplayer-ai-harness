@@ -12,6 +12,11 @@ enum ParticipantKind {
   AI
 }
 
+enum ArtifactType {
+  MARKDOWN
+  HTML
+}
+
 model Room {
   id           String        @id
   createdAt    DateTime      @default(now())
@@ -22,6 +27,7 @@ model Room {
   summarizedUpToSeq Int    @default(0)
   participants Participant[]
   messages     Message[]
+  artifacts    Artifact[]
 }
 
 model Participant {
@@ -35,8 +41,9 @@ model Participant {
   kind        ParticipantKind @default(HUMAN)
   createdAt   DateTime        @default(now())
 
-  room     Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  messages Message[]
+  room             Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  messages         Message[]
+  artifactVersions ArtifactVersion[]
 
   @@unique([roomId, nicknameKey])
 }
@@ -53,4 +60,35 @@ model Message {
   participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
 
   @@unique([roomId, seq])
+}
+
+/// A file produced by the AI (markdown or HTML). Only the server writes these, on the AI's behalf.
+model Artifact {
+  id             String       @id @default(cuid())
+  roomId         String
+  name           String
+  type           ArtifactType
+  currentVersion Int          @default(1)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  room     Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  versions ArtifactVersion[]
+
+  @@unique([roomId, name])
+}
+
+model ArtifactVersion {
+  id            String   @id @default(cuid())
+  artifactId    String
+  version       Int
+  content       String
+  /// The participant whose request produced this version.
+  requestedById String
+  createdAt     DateTime @default(now())
+
+  artifact    Artifact    @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  requestedBy Participant @relation(fields: [requestedById], references: [id], onDelete: Cascade)
+
+  @@unique([artifactId, version])
 }

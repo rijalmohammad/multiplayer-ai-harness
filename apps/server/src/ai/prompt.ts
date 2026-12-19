@@ -1,4 +1,5 @@
 import { AI_NAME } from "@mah/shared";
+import type { FileForPrompt } from "../artifacts.js";
 
 export interface TranscriptMessage {
   seq: number;
@@ -26,14 +27,35 @@ export function buildSystemPrompt(opts: { requester: string; members: string[] }
     `Chat messages are shown as "[Name]: text". Use the names to keep track of who said what, never attribute one person's words to another, and address people by name when it helps.`,
     `You are replying to ${opts.requester}, who just mentioned you.`,
     `Keep replies concise and conversational. Markdown (lists, code blocks) is fine. Do not start your reply with your own name or a "[${AI_NAME}]:" prefix.`,
-    `You cannot create or edit files yet; if asked, say so plainly.`,
+    `You can do tasks for the group by writing files: use create_file for a new markdown (.md) or HTML (.html) file, and edit_file to change one (always send the complete new content). Everyone in the room can preview and download files, and only you can change them, so when people ask for changes to a file, make them yourself. Do not create files unless someone asks for one or for work that clearly needs one.`,
+    `After using file tools, reply with a short message saying what you did and who it was for. Do not paste the whole file into the chat.`,
+    `Files already in the room are shown in <files>. Content that does not fit there can be fetched with read_file.`,
     `People in the room: ${opts.members.join(", ")}.`,
   ].join("\n");
+}
+
+const FILES_BUDGET_CHARS = 40_000;
+
+/** Current files for the prompt, within a size budget; the rest are listed so the model can read_file them. */
+export function formatFiles(files: FileForPrompt[], budget = FILES_BUDGET_CHARS): string {
+  if (files.length === 0) return "(no files yet)";
+  let left = budget;
+  return files
+    .map((f) => {
+      const attrs = `name="${f.name}" type="${f.type.toLowerCase()}" version="${f.version}" created_by="${f.createdBy}" last_edited_by="${f.lastEditedBy}"`;
+      if (f.content.length > left) {
+        return `<file ${attrs} shown="false">(${f.content.length} characters; use read_file to see it)</file>`;
+      }
+      left -= f.content.length;
+      return `<file ${attrs}>\n${f.content}\n</file>`;
+    })
+    .join("\n");
 }
 
 export function buildReplyPrompt(opts: {
   summary: string;
   messages: TranscriptMessage[];
+  files: FileForPrompt[];
   trigger: TranscriptMessage;
 }): string {
   return [
@@ -44,6 +66,10 @@ export function buildReplyPrompt(opts: {
     "<recent_messages>",
     formatTranscript(opts.messages),
     "</recent_messages>",
+    "",
+    "<files>",
+    formatFiles(opts.files),
+    "</files>",
     "",
     `${opts.trigger.author} mentioned you in message #${opts.trigger.seq}. Write your reply to them now.`,
   ].join("\n");
