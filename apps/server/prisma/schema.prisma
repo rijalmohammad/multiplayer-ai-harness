@@ -1,0 +1,53 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ParticipantKind {
+  HUMAN
+  AI
+}
+
+model Room {
+  id           String        @id
+  createdAt    DateTime      @default(now())
+  /// Last assigned message seq. Incremented atomically per message.
+  lastSeq      Int           @default(0)
+  participants Participant[]
+  messages     Message[]
+}
+
+model Participant {
+  id          String          @id @default(cuid())
+  roomId      String
+  nickname    String
+  /// Lowercased nickname, unique per room.
+  nicknameKey String
+  /// Secret kept in the browser; proves identity when re-joining.
+  token       String
+  kind        ParticipantKind @default(HUMAN)
+  createdAt   DateTime        @default(now())
+
+  room     Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([roomId, nicknameKey])
+}
+
+model Message {
+  id            String   @id @default(cuid())
+  roomId        String
+  seq           Int
+  participantId String
+  content       String
+  createdAt     DateTime @default(now())
+
+  room        Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, seq])
+}

@@ -1,0 +1,15 @@
+# Local Postgres for development: `docker compose up -d`
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: mah
+      POSTGRES_PASSWORD: mah
+      POSTGRES_DB: mah
+    ports:
+      - "5432:5432"
+    volumes:
+      - mah-db:/var/lib/postgresql/data
+
+volumes:
+  mah-db:
