@@ -96,7 +96,7 @@ export function RoomPage({ roomId }: { roomId: string }) {
     );
   }
 
-  const online = room.participants.filter((p) => p.online).length;
+  const online = room.participants.filter((p) => p.online && p.kind === "HUMAN").length;
   const connected = room.status === "online";
 
   return (
@@ -138,7 +138,12 @@ export function RoomPage({ roomId }: { roomId: string }) {
 
       <div className="room-body">
         <main className="chat">
-          <MessageList messages={room.messages} participants={room.participants} youId={room.you?.participantId} />
+          <MessageList
+            messages={room.messages}
+            participants={room.participants}
+            youId={room.you?.participantId}
+            streaming={room.streaming}
+          />
           <Composer disabled={!connected} onSend={room.send} />
         </main>
         <MembersPanel

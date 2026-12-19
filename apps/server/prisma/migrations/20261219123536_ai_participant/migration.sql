@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Room" ADD COLUMN     "summarizedUpToSeq" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "summary" TEXT NOT NULL DEFAULT '';

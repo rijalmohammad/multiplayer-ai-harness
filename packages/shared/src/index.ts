@@ -13,6 +13,16 @@ export const nicknameSchema = z
   .transform(normalizeNickname)
   .pipe(z.string().min(1, "Nickname is required").max(NICKNAME_MAX, `Max ${NICKNAME_MAX} characters`));
 
+// ---------- AI participant ----------
+
+/** Neutral display name for the AI participant (also the @mention handle). */
+export const AI_NAME = "Assistant";
+
+/** True if the text mentions the AI (e.g. "@Assistant can you..."). */
+export function mentionsAi(content: string): boolean {
+  return new RegExp(`(^|[^\\w])@${AI_NAME}(?![\\w])`, "i").test(content);
+}
+
 // ---------- Client -> Server ----------
 
 export const clientEventSchema = z.discriminatedUnion("type", [
@@ -74,6 +84,12 @@ export type ServerEvent =
     }
   | { type: "message"; message: MessageDTO }
   | { type: "participants"; participants: ParticipantDTO[] }
+  /** The AI started composing a reply; `deltas` for this run follow. */
+  | { type: "ai_start"; runId: string; participantId: string; requestedBy: string }
+  | { type: "ai_delta"; runId: string; delta: string }
+  /** Reply finished and saved. Carries the final message so clients swap atomically. */
+  | { type: "ai_done"; runId: string; message: MessageDTO }
+  | { type: "ai_error"; runId: string; message: string }
   | { type: "error"; code: ErrorCode; message: string };
 
 // ---------- REST ----------

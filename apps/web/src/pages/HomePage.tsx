@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { AI_NAME } from "@mah/shared";
 import { createRoom } from "../lib/api";
 
 export function HomePage() {
@@ -22,9 +23,10 @@ export function HomePage() {
     <div className="center-screen">
       <main className="card hero">
         <div className="brand-mark" aria-hidden="true" />
-        <h1>Chat rooms for your group</h1>
+        <h1>Chat rooms with an AI in them</h1>
         <p className="muted">
-          Create a room, share the link, and talk in real time. No sign-up. Just pick a nickname.
+          Create a room, share the link, and talk in real time. Mention @{AI_NAME} to get the AI's help. No sign-up, just
+          pick a nickname.
         </p>
         <button className="btn btn-primary btn-block" onClick={create} disabled={busy}>
           {busy ? "Creating…" : "Create a room"}

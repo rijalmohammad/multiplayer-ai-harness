@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Prisma, type Message } from "@prisma/client";
-import type { MessageDTO, ParticipantDTO } from "@mah/shared";
+import { AI_NAME, type MessageDTO, type ParticipantDTO } from "@mah/shared";
 import { prisma } from "./db.js";
 import type { Hub } from "./hub.js";
 
@@ -9,10 +9,32 @@ export function newRoomId(): string {
   return randomBytes(12).toString("base64url");
 }
 
+const aiParticipantData = () => ({
+  nickname: AI_NAME,
+  nicknameKey: AI_NAME.toLowerCase(),
+  // Never sent to clients; the AI does not connect over WebSocket.
+  token: randomBytes(24).toString("base64url"),
+  kind: "AI" as const,
+});
+
+/** Creates a room with the AI already in it as a named participant. */
 export async function createRoom(): Promise<string> {
   const id = newRoomId();
-  await prisma.room.create({ data: { id } });
+  await prisma.room.create({ data: { id, participants: { create: aiParticipantData() } } });
   return id;
+}
+
+/** Rooms created before the AI existed get one lazily. Null if a human already took the name. */
+export async function ensureAiParticipant(roomId: string): Promise<string | null> {
+  const existing = await prisma.participant.findFirst({ where: { roomId, kind: "AI" }, select: { id: true } });
+  if (existing) return existing.id;
+  try {
+    const created = await prisma.participant.create({ data: { ...aiParticipantData(), roomId }, select: { id: true } });
+    return created.id;
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return null;
+    throw err;
+  }
 }
 
 export async function roomExists(id: string): Promise<boolean> {
@@ -39,7 +61,8 @@ export async function listParticipants(roomId: string, hub: Hub): Promise<Partic
     id: p.id,
     nickname: p.nickname,
     kind: p.kind,
-    online: online.has(p.id),
+    // The AI has no socket; it is always available.
+    online: p.kind === "AI" || online.has(p.id),
   }));
 }
 
@@ -96,6 +119,7 @@ export async function resolveParticipant(input: {
 }): Promise<JoinResult> {
   const room = await prisma.room.findUnique({ where: { id: input.roomId }, select: { id: true } });
   if (!room) return { ok: false, code: "room_not_found" };
+  await ensureAiParticipant(input.roomId);
 
   if (input.participantId && input.token) {
     const existing = await prisma.participant.findFirst({

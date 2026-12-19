@@ -1,6 +1,9 @@
 import http from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
-import { clientEventSchema, type CreateRoomResponse, type ErrorCode } from "@mah/shared";
+import { clientEventSchema, mentionsAi, type CreateRoomResponse, type ErrorCode } from "@mah/shared";
+import { AiOrchestrator, type AiConfig } from "./ai/orchestrator.js";
+import { createGatewayProvider, type AiProvider } from "./ai/provider.js";
+import { KeyedQueue } from "./queue.js";
 import { config, isOriginAllowed } from "./config.js";
 import { Hub, send, type Conn } from "./hub.js";
 import { appendMessage, createRoom, listParticipants, loadMessages, resolveParticipant, roomExists } from "./rooms.js";
@@ -14,20 +17,19 @@ function err(ws: WebSocket, code: ErrorCode, message: string) {
   send(ws, { type: "error", code, message });
 }
 
-// Per-room FIFO of async tasks.
-const queues = new Map<string, Promise<unknown>>();
-function enqueue(roomId: string, task: () => Promise<void>): Promise<void> {
-  const run = (queues.get(roomId) ?? Promise.resolve()).catch(() => {}).then(task);
-  queues.set(roomId, run);
-  const clear = () => {
-    if (queues.get(roomId) === run) queues.delete(roomId);
-  };
-  run.then(clear, clear);
-  return run;
+export interface AppOptions {
+  /** Defaults to the Vercel AI Gateway. Tests inject a fake. */
+  ai?: AiProvider;
+  aiConfig?: Partial<AiConfig>;
 }
 
-export function createAppServer() {
+export function createAppServer(options: AppOptions = {}) {
   const hub = new Hub();
+  const messageQueue = new KeyedQueue();
+  const orchestrator = new AiOrchestrator(
+    { hub, provider: options.ai ?? createGatewayProvider(), messageQueue, runQueue: new KeyedQueue() },
+    options.aiConfig,
+  );
 
   // ---------- HTTP (health + room REST) ----------
   const server = http.createServer(async (req, res) => {
@@ -125,7 +127,12 @@ export function createAppServer() {
                 result.code === "room_not_found" ? "Room not found" : "That nickname is already taken in this room",
               );
             }
-            conn = { ws, roomId: ev.roomId, participantId: result.participant.id };
+            conn = {
+              ws,
+              roomId: ev.roomId,
+              participantId: result.participant.id,
+              nickname: result.participant.nickname,
+            };
             hub.add(conn);
             send(ws, {
               type: "joined",
@@ -150,10 +157,14 @@ export function createAppServer() {
 
         // Save + broadcast one message at a time per room so everyone sees
         // them in seq order (handlers are async and would otherwise interleave).
-        const { roomId, participantId } = conn;
-        await enqueue(roomId, async () => {
+        const { roomId, participantId, nickname } = conn;
+        await messageQueue.run(roomId, async () => {
           const message = await appendMessage(roomId, participantId, ev.content);
           hub.broadcast(roomId, { type: "message", message });
+          // The AI only speaks when mentioned. Its run is queued separately so chat never waits on it.
+          if (mentionsAi(ev.content)) {
+            orchestrator.trigger({ roomId, message, requesterId: participantId, requesterName: nickname });
+          }
         });
       } catch (e) {
         console.error(e);

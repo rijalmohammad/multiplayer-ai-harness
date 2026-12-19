@@ -203,3 +203,45 @@ h1 { font-size: 1.4rem; line-height: 1.25; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- AI participant ---------- */
+.avatar.ai { background: linear-gradient(135deg, #7c3aed, #4f46e5 55%, #0ea5e9); }
+.ai-badge {
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em; line-height: 1;
+  padding: 3px 6px; border-radius: 6px; background: var(--accent-soft); color: var(--accent);
+}
+.msg.from-ai .bubble { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.bubble:has(> .md) { white-space: normal; }
+.mention { color: var(--accent); font-weight: 600; background: var(--accent-soft); border-radius: 5px; padding: 0 4px; }
+.msg.mine .mention { color: #fff; background: rgb(255 255 255 / 22%); }
+
+.dots { display: inline-flex; gap: 4px; padding: 6px 2px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: bounce 1.2s infinite ease-in-out; }
+.dots i:nth-child(2) { animation-delay: 0.15s; }
+.dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes bounce { 0%, 60%, 100% { transform: none; opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md pre, .md blockquote, .md table { margin: 0.5em 0; }
+.md ul, .md ol { padding-left: 1.3em; }
+.md h1, .md h2, .md h3 { font-size: 1.05em; margin: 0.8em 0 0.3em; }
+.md a { color: var(--accent); }
+.md code { font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+.md pre { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md blockquote { border-left: 3px solid var(--border); margin-left: 0; padding-left: 12px; color: var(--muted); }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--border); padding: 4px 8px; }
+
+/* Mention autocomplete */
+.composer { position: relative; }
+.suggest {
+  position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px); margin: 0; padding: 6px; list-style: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); z-index: 5;
+}
+.suggest button {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 0; border-radius: 8px;
+  padding: 8px 10px; background: var(--accent-soft); color: var(--text); font: inherit; cursor: pointer;
+}
+.suggest small { display: block; color: var(--muted); }

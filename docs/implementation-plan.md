@@ -21,13 +21,13 @@ Three phases, each ending in a **deployable** product (Vercel web + Railway serv
 **Goal:** the AI is a named member that answers when mentioned, and everyone sees the reply.
 
 - Create the AI `Participant` (`kind = AI`) automatically with each room. Show it in the member list.
-- Mention detection (`@Claude`) with autocomplete in the input. Messages without a mention are stored and ignored by the AI.
+- Mention detection (`@Assistant`) with autocomplete in the input. Messages without a mention are stored and ignored by the AI.
 - AI orchestrator: build the prompt from the room history with author names, call Vercel AI Gateway through the AI SDK, and stream `ai_delta` events to the room. Save the final message.
 - Per-room queue so only one AI run happens at a time. Show typing/streaming state and handle errors (retry message, timeout).
 - Rolling summary: add `Room.summary` and `summarizedUpToSeq`. Summarize when unsummarized messages pass the token threshold, and send summary + recent messages to the model.
 - Tune the system prompt: the AI knows who is speaking, the room participants and how to address people.
 
-**Done when:** several people talk in a room, `@Claude` replies to the mentioner with correct awareness of earlier messages from others, all see it live, and long rooms still work after summarization.
+**Done when:** several people talk in a room, `@Assistant` replies to the mentioner with correct awareness of earlier messages from others, all see it live, and long rooms still work after summarization.
 
 ## Phase 3: Tasks and Files
 
@@ -41,7 +41,7 @@ Three phases, each ending in a **deployable** product (Vercel web + Railway serv
 - Download via `GET /artifacts/:id/download` (latest or a chosen version).
 - Final polish: empty and error states, loading skeletons, accessibility pass, mobile QA, basic rate limit on messages and AI runs per room.
 
-**Done when:** a user asks `@Claude` to write a report, everyone can preview and download it, another user asks for an edit, and the new version shows their name.
+**Done when:** a user asks `@Assistant` to write a report, everyone can preview and download it, another user asks for an edit, and the new version shows their name.
 
 ## Order and Risks
 

@@ -5,6 +5,7 @@ export interface Conn {
   ws: WebSocket;
   roomId: string;
   participantId: string;
+  nickname: string;
 }
 
 /**

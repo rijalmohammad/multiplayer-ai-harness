@@ -17,6 +17,9 @@ model Room {
   createdAt    DateTime      @default(now())
   /// Last assigned message seq. Incremented atomically per message.
   lastSeq      Int           @default(0)
+  /// Rolling summary of messages up to and including `summarizedUpToSeq`.
+  summary           String @default("")
+  summarizedUpToSeq Int    @default(0)
   participants Participant[]
   messages     Message[]
 }

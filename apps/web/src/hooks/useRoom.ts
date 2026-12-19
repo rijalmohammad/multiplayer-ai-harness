@@ -11,6 +11,13 @@ export interface JoinInfo {
   token?: string;
 }
 
+/** An AI reply being written right now (not saved yet). */
+export interface StreamingReply {
+  runId: string;
+  participantId: string;
+  text: string;
+}
+
 export interface RoomError {
   code: ErrorCode;
   message: string;
@@ -37,6 +44,7 @@ export function useRoom(roomId: string, join: JoinInfo | null, onIdentity: (iden
   const [you, setYou] = useState<Identity | null>(null);
   const [error, setError] = useState<RoomError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [streaming, setStreaming] = useState<StreamingReply | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const onIdentityRef = useRef(onIdentity);
@@ -58,6 +66,7 @@ export function useRoom(roomId: string, join: JoinInfo | null, onIdentity: (iden
     setParticipants([]);
     setYou(null);
     setError(null);
+    setStreaming(null);
 
     const connect = () => {
       setStatus(attempt === 0 ? "connecting" : "reconnecting");
@@ -80,6 +89,8 @@ export function useRoom(roomId: string, join: JoinInfo | null, onIdentity: (iden
             setYou(identity);
             setParticipants(ev.participants);
             setMessages((prev) => mergeMessages(prev, ev.messages));
+            // Deltas missed while disconnected can't be recovered; the saved reply arrives via history.
+            setStreaming(null);
             const last = ev.messages.at(-1)?.seq;
             if (last !== undefined) lastSeq = Math.max(lastSeq ?? 0, last);
             else lastSeq ??= 0;
@@ -92,6 +103,21 @@ export function useRoom(roomId: string, join: JoinInfo | null, onIdentity: (iden
             break;
           case "participants":
             setParticipants(ev.participants);
+            break;
+          case "ai_start":
+            setStreaming({ runId: ev.runId, participantId: ev.participantId, text: "" });
+            break;
+          case "ai_delta":
+            setStreaming((cur) => (cur && cur.runId === ev.runId ? { ...cur, text: cur.text + ev.delta } : cur));
+            break;
+          case "ai_done":
+            lastSeq = Math.max(lastSeq ?? 0, ev.message.seq);
+            setMessages((prev) => mergeMessages(prev, [ev.message]));
+            setStreaming((cur) => (cur && cur.runId === ev.runId ? null : cur));
+            break;
+          case "ai_error":
+            setNotice(ev.message);
+            setStreaming((cur) => (cur && cur.runId === ev.runId ? null : cur));
             break;
           case "error":
             if (FATAL.includes(ev.code)) {
@@ -153,5 +179,5 @@ export function useRoom(roomId: string, join: JoinInfo | null, onIdentity: (iden
     return true;
   }, []);
 
-  return { status, messages, participants, you, error, notice, send };
+  return { status, messages, participants, you, error, notice, streaming, send };
 }

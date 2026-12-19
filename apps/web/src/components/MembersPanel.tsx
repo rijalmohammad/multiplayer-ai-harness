@@ -26,11 +26,12 @@ export function MembersPanel({
         <ul>
           {sorted.map((p) => (
             <li key={p.id} className={p.online ? "" : "offline"}>
-              <Avatar name={p.nickname} size={32} />
+              <Avatar name={p.nickname} size={32} ai={p.kind === "AI"} />
               <span className="member-name">
                 {p.nickname}
                 {p.id === youId && <em> (you)</em>}
               </span>
+              {p.kind === "AI" && <span className="ai-badge">AI</span>}
               <span className={`dot ${p.online ? "on" : ""}`} role="img" aria-label={p.online ? "online" : "offline"} />
             </li>
           ))}

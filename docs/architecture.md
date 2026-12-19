@@ -22,7 +22,7 @@ Monorepo (Turborepo): `apps/web`, `apps/server`, `packages/shared` (TypeScript t
 ## 2. Identity and Rooms
 
 - No login. On first visit the user picks a **nickname**. The server issues an anonymous `participantId` token, kept in `localStorage`, so a refresh or reconnect keeps the same identity.
-- Creating a room creates a `Room` and adds the **AI participant** (`kind = AI`, name e.g. `@Claude`) as a real member.
+- Creating a room creates a `Room` and adds the **AI participant** (`kind = AI`, name e.g. `@Assistant`) as a real member.
 - The invite link is `/r/:roomId` (unguessable id). Opening it asks for a nickname, then joins over WebSocket.
 
 ## 3. Real-Time Flow
@@ -34,10 +34,10 @@ Monorepo (Turborepo): `apps/web`, `apps/server`, `packages/shared` (TypeScript t
 
 ## 4. AI Participant
 
-- **Trigger:** the orchestrator runs only if a message mentions the AI (`@Claude`). All other messages are stored and ignored by the AI.
+- **Trigger:** the orchestrator runs only if a message mentions the AI (`@Assistant`). All other messages are stored and ignored by the AI.
 - **Context:** the prompt is the room's **rolling summary** (older messages) plus the **recent messages** verbatim, formatted with the author (`Alice: ...`, `Bob: ...`), so the AI knows who said what. The current requester is named explicitly. Current file contents are added separately, so edits never depend on chat history.
 - **Summarization:** when the unsummarized messages pass a token threshold, the server asks the model to fold the oldest ones into the summary (keeping names, decisions and open tasks). It stores the result in `Room.summary` and advances `Room.summarizedUpToSeq`. This runs after a reply, inside the room's AI queue. All messages stay in Postgres; only the prompt is trimmed.
-- **Call:** the server calls the model through the Vercel AI Gateway (AI SDK) with streaming. Token deltas are broadcast as `ai_delta` events, then saved as a normal AI message. Everyone sees the same reply.
+- **Call:** the server calls the model through the Vercel AI Gateway (AI SDK) with streaming. The default model is `mistral/mistral-5-nano` (override with `AI_MODEL`). Token deltas are broadcast as `ai_delta` events, then saved as a normal AI message. Everyone sees the same reply.
 - **Concurrency:** one AI run at a time per room. Mentions that arrive during a run are queued, so replies stay ordered.
 
 ## 5. Tasks and Artifacts
